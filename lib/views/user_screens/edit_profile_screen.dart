@@ -15,10 +15,10 @@ class EditProfilePage extends StatefulWidget {
 
 class _EditProfilePageState extends State<EditProfilePage> {
   final _formKey = GlobalKey<FormState>();
-
   final TextEditingController _addressController = TextEditingController();
   final TextEditingController _phoneController = TextEditingController();
   File? _selectedImage;
+  bool _isSaving = false; // ✅ loader state
 
   Future<void> _pickImage() async {
     final pickedFile =
@@ -31,27 +31,39 @@ class _EditProfilePageState extends State<EditProfilePage> {
   }
 
   Future<void> _saveProfile() async {
-    if (!_formKey.currentState!.validate() || _selectedImage == null) {
+    final phone = _phoneController.text.trim();
+    final address = _addressController.text.trim();
+
+    if (phone.isEmpty && address.isEmpty && _selectedImage == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text("Please fill all fields and select an image.")),
+        const SnackBar(content: Text("Please update at least one field.")),
       );
       return;
     }
 
     final userViewModel = Provider.of<UserViewModel>(context, listen: false);
+    final currentUser = userViewModel.currentUser;
+
+    final finalPhone =
+        phone.isNotEmpty ? phone : (currentUser?.phoneNumber ?? '');
+    final finalAddress =
+        address.isNotEmpty ? address : (currentUser?.address ?? '');
+
+    setState(() => _isSaving = true); // ✅ loader start
+
     bool success = await userViewModel.updateUserProfile(
       widget.userId,
-      _addressController.text,
-      _phoneController.text,
-      _selectedImage!,
+      finalAddress,
+      finalPhone,
+      _selectedImage,
     );
+
+    if (!mounted) return;
+    setState(() => _isSaving = false); // ✅ loader stop
 
     if (success) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text("Profile Updated!")));
-
-      // 🔥 Go back and refresh the previous screen
       Navigator.pop(context, true);
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -69,7 +81,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
         padding: const EdgeInsets.all(20),
         child: Column(
           children: [
-            // Profile Image with Upload Button
+            // Profile Image
             Stack(
               alignment: Alignment.bottomRight,
               children: [
@@ -84,7 +96,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                       : null,
                 ),
                 GestureDetector(
-                  onTap: _pickImage,
+                  onTap: _isSaving ? null : _pickImage, // ✅ saving pe disable
                   child: const CircleAvatar(
                     radius: 18,
                     backgroundColor: Colors.blueAccent,
@@ -109,6 +121,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     children: [
                       TextFormField(
                         controller: _phoneController,
+                        enabled: !_isSaving, // ✅ saving pe disable
                         keyboardType: TextInputType.phone,
                         decoration: InputDecoration(
                           labelText: "Phone Number",
@@ -116,20 +129,17 @@ class _EditProfilePageState extends State<EditProfilePage> {
                           border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12)),
                         ),
-                        validator: (value) =>
-                            value!.isEmpty ? "Phone number is required" : null,
                       ),
                       const SizedBox(height: 15),
                       TextFormField(
                         controller: _addressController,
+                        enabled: !_isSaving, // ✅ saving pe disable
                         decoration: InputDecoration(
                           labelText: "Address",
                           prefixIcon: const Icon(Icons.location_on),
                           border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12)),
                         ),
-                        validator: (value) =>
-                            value!.isEmpty ? "Address is required" : null,
                       ),
                     ],
                   ),
@@ -139,20 +149,32 @@ class _EditProfilePageState extends State<EditProfilePage> {
 
             const SizedBox(height: 25),
 
-            // Save Button
+            // ✅ Save Button with loader
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _saveProfile,
+                onPressed: _isSaving ? null : _saveProfile,
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10)),
                   backgroundColor: Colors.blueAccent,
+                  disabledBackgroundColor: Colors.blueAccent.withOpacity(0.7),
                 ),
-                child: const Text("Save Changes",
-                    style:
-                        TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                child: _isSaving
+                    ? const SizedBox(
+                        height: 22,
+                        width: 22,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2.5,
+                        ),
+                      )
+                    : const Text(
+                        "Save Changes",
+                        style: TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.bold),
+                      ),
               ),
             ),
           ],

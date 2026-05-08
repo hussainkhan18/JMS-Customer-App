@@ -22,11 +22,16 @@ class _OrderPageState extends State<OrderPage> {
   bool isLoading = true;
   String? errorMessage;
 
+  static const Color _blue = Color(0xFF1A3A5C);
+  static const Color _bgColor = Color(0xFFEFF3F8);
+
   @override
   void initState() {
     super.initState();
     fetchData();
   }
+
+  // ── ALL LOGIC 100% SAME ────────────────────────────────
 
   Future<void> fetchData() async {
     setState(() {
@@ -47,17 +52,12 @@ class _OrderPageState extends State<OrderPage> {
         return;
       }
 
-      debugPrint('Fetching orders for user ID: ${user.id}');
-
       final url =
           Uri.parse('https://jalmanagementsystem.com/api/get_sale/${user.id}');
       final response = await http.get(
         url,
         headers: {'Content-Type': 'application/json'},
       ).timeout(const Duration(seconds: 15));
-
-      debugPrint('Response status: ${response.statusCode}');
-      debugPrint('Response body: ${response.body}');
 
       if (response.statusCode == 200) {
         final Map<String, dynamic> parsed = jsonDecode(response.body);
@@ -74,11 +74,10 @@ class _OrderPageState extends State<OrderPage> {
         final List<Order> fetchedOrders =
             dataList.map((order) => Order.fromJson(order)).toList();
 
-        // SORT DESCENDING: newest first
         fetchedOrders.sort((a, b) {
           final dateA = _parseOrderDate(a.orderDate);
           final dateB = _parseOrderDate(b.orderDate);
-          return dateB.compareTo(dateA); // Newest first
+          return dateB.compareTo(dateA);
         });
 
         setState(() {
@@ -94,27 +93,21 @@ class _OrderPageState extends State<OrderPage> {
         throw Exception('Failed to load orders');
       }
     } on TimeoutException catch (e) {
-      debugPrint('Timeout error: $e');
       setState(() {
         errorMessage = 'Request timed out';
         isLoading = false;
       });
-      if (mounted) {
+      if (mounted)
         showErrorSnackbar(context, 'Request timed out. Please try again.');
-      }
     } catch (e) {
-      debugPrint('Fetch error: $e');
       setState(() {
         errorMessage = 'Error loading orders';
         isLoading = false;
       });
-      if (mounted) {
-        showErrorSnackbar(context, e);
-      }
+      if (mounted) showErrorSnackbar(context, e);
     }
   }
 
-  // Helper: Parse "dd/MM/yyyy" to DateTime for sorting
   DateTime _parseOrderDate(String dateStr) {
     if (dateStr == 'N/A') return DateTime(1970);
     try {
@@ -136,18 +129,27 @@ class _OrderPageState extends State<OrderPage> {
     }
   }
 
+  // ── BUILD ──────────────────────────────────────────────
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: _bgColor,
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: Colors.white,
+        backgroundColor: _bgColor,
         automaticallyImplyLeading: true,
-        iconTheme: const IconThemeData(color: style.appColor),
-        title: const Text('My Orders'),
+        iconTheme: const IconThemeData(color: _blue),
+        title: const Text(
+          'My Orders',
+          style: TextStyle(
+            color: _blue,
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
+          ),
+        ),
         centerTitle: false,
-        titleTextStyle: style.pageTitle(),
       ),
       body: _buildBody(),
     );
@@ -155,7 +157,9 @@ class _OrderPageState extends State<OrderPage> {
 
   Widget _buildBody() {
     if (isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(
+        child: CircularProgressIndicator(color: _blue),
+      );
     }
 
     if (errorMessage != null) {
@@ -169,7 +173,7 @@ class _OrderPageState extends State<OrderPage> {
             const SizedBox(height: 16),
             ElevatedButton(
               onPressed: fetchData,
-              style: ElevatedButton.styleFrom(backgroundColor: style.appColor),
+              style: ElevatedButton.styleFrom(backgroundColor: _blue),
               child: const Text('Retry', style: TextStyle(color: Colors.white)),
             ),
           ],
@@ -179,7 +183,6 @@ class _OrderPageState extends State<OrderPage> {
 
     final now = DateTime.now();
 
-    // Ongoing: status != 4 OR delivered less than 30 sec ago
     final ongoingOrders = orders?.where((order) {
           if (order.status != 4) return true;
           if (order.deliveredAt == null) return true;
@@ -187,7 +190,6 @@ class _OrderPageState extends State<OrderPage> {
         }).toList() ??
         [];
 
-    // History: delivered more than 30 sec ago
     final historyOrders = orders?.where((order) {
           if (order.status != 4 || order.deliveredAt == null) return false;
           return now.difference(order.deliveredAt!).inSeconds >= 30;
@@ -195,39 +197,47 @@ class _OrderPageState extends State<OrderPage> {
         [];
 
     return RefreshIndicator(
+      color: _blue,
       onRefresh: fetchData,
       child: Column(
         children: [
-          // Tab Header
+          // ── TABS ──────────────────────────────────────
           Container(
-            decoration: style.bottomBorder(),
+            margin: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.grey.shade200),
+            ),
             child: Row(
               children: [
-                Expanded(child: _buildSingleSegment('Ongoing')),
-                Expanded(child: _buildSingleSegment('History')),
+                Expanded(child: _buildTab('Ongoing')),
+                Expanded(child: _buildTab('History')),
               ],
             ),
           ),
-          // Content
+          const SizedBox(height: 8),
+
+          // ── ORDER LIST ─────────────────────────────────
           Expanded(
             child: tabID == 'Ongoing'
                 ? ongoingOrders.isEmpty
                     ? _buildEmptyState('No Ongoing Orders')
                     : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                         physics: const AlwaysScrollableScrollPhysics(),
                         itemCount: ongoingOrders.length,
-                        itemBuilder: (context, index) {
-                          return _buildOrderCard(ongoingOrders[index]);
-                        },
+                        itemBuilder: (context, index) =>
+                            _buildOrderCard(ongoingOrders[index]),
                       )
                 : historyOrders.isEmpty
                     ? _buildEmptyState('No Order History')
                     : ListView.builder(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                         physics: const AlwaysScrollableScrollPhysics(),
                         itemCount: historyOrders.length,
-                        itemBuilder: (context, index) {
-                          return _buildOrderCard(historyOrders[index]);
-                        },
+                        itemBuilder: (context, index) =>
+                            _buildOrderCard(historyOrders[index]),
                       ),
           ),
         ],
@@ -235,24 +245,34 @@ class _OrderPageState extends State<OrderPage> {
     );
   }
 
-  Widget _buildEmptyState(String message) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.shopping_bag_outlined, size: 64, color: Colors.grey),
-          const SizedBox(height: 16),
-          Text(
-            message,
-            style: const TextStyle(fontSize: 16, color: Colors.grey),
+  // ── TAB ────────────────────────────────────────────────
+  Widget _buildTab(String val) {
+    final bool isActive = tabID == val;
+    return GestureDetector(
+      onTap: () => setState(() => tabID = val),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        decoration: BoxDecoration(
+          color: isActive ? _blue : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Text(
+          val,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+            color: isActive ? Colors.white : Colors.grey,
           ),
-        ],
+        ),
       ),
     );
   }
 
+  // ── ORDER CARD ─────────────────────────────────────────
   Widget _buildOrderCard(Order order) {
-    return InkWell(
+    return GestureDetector(
       onTap: () {
         Navigator.push(
           context,
@@ -262,118 +282,195 @@ class _OrderPageState extends State<OrderPage> {
         );
       },
       child: Container(
-        margin: const EdgeInsets.all(16),
-        padding: const EdgeInsets.all(16),
-        decoration: style.shadowContainer(
-          startColor: Colors.white,
-          endColor: const Color.fromRGBO(227, 242, 253, 1),
-        ),
-        child: Column(
-          children: [
-            // Status & Date Row
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: order.getStatusColor(),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    order.getStatusMessage(),
-                    style: TextStyle(color: order.getStatusTextColor()),
-                  ),
-                ),
-                Text(
-                  order.orderDate,
-                  style: const TextStyle(color: style.appColor),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            // Order Details Row
-            Row(
-              children: [
-                Expanded(
-                  child: _buildDetailRow(
-                      'Order ID', order.orderId, style.appColor),
-                ),
-                Expanded(
-                  child: _buildDetailRow(
-                      'Delivered to', order.address, style.appColor),
-                ),
-                Expanded(
-                  child: _buildDetailRow(
-                      'Total', 'Rs. ${order.totalAmount}', style.appColor),
-                ),
-              ],
+        margin: const EdgeInsets.only(bottom: 12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.grey.shade100),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
             ),
           ],
         ),
+        child: IntrinsicHeight(
+          child: Row(
+            children: [
+              // ── LEFT ACCENT BAR ──────────────────────
+              Container(
+                width: 5,
+                decoration: BoxDecoration(
+                  color: order.getStatusTextColor(),
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(14),
+                    bottomLeft: Radius.circular(14),
+                  ),
+                ),
+              ),
+
+              // ── CARD CONTENT ─────────────────────────
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Order ID + Status badge
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '#${order.orderId}',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: _blue,
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: order.getStatusColor(),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              order.getStatusMessage(),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: order.getStatusTextColor(),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 10),
+
+                      // Address + Total + Date
+                      Row(
+                        children: [
+                          // Address
+                          Expanded(
+                            flex: 2,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text(
+                                  'ADDRESS',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: Colors.grey,
+                                    letterSpacing: 0.4,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  order.address,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                    color: _blue,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          const SizedBox(width: 12),
+
+                          // Total
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              const Text(
+                                'TOTAL',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  color: Colors.grey,
+                                  letterSpacing: 0.4,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Rs. ${order.totalAmount}',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: _blue,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 8),
+
+                      // Date
+                      Text(
+                        order.orderDate,
+                        style: const TextStyle(
+                          fontSize: 11,
+                          color: Colors.grey,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
-  Widget _buildDetailRow(String label, String value, Color color) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label, style: greyText()),
-        Text(
-          value,
-          style: TextStyle(color: color, fontWeight: FontWeight.w600),
-          overflow: TextOverflow.ellipsis,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSingleSegment(String val) {
-    return InkWell(
-      onTap: () {
-        setState(() {
-          tabID = val;
-        });
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        decoration: singleSegment(val),
-        child: Text(
-          val,
-          textAlign: TextAlign.center,
-          style: segmentText(val),
-        ),
+  // ── EMPTY STATE ────────────────────────────────────────
+  Widget _buildEmptyState(String message) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.06),
+                  blurRadius: 12,
+                ),
+              ],
+            ),
+            child: const Icon(
+              Icons.shopping_bag_outlined,
+              size: 34,
+              color: Colors.grey,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            message,
+            style: const TextStyle(
+              fontSize: 15,
+              color: Colors.grey,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
       ),
     );
-  }
-
-  BoxDecoration singleSegment(String val) {
-    return BoxDecoration(
-      border: Border(
-        bottom: BorderSide(
-          color: val == tabID ? style.appColor : Colors.transparent,
-          width: 2,
-        ),
-      ),
-    );
-  }
-
-  TextStyle segmentText(String val) {
-    return TextStyle(
-      fontSize: 16,
-      fontFamily: 'medium',
-      color: val == tabID ? style.appColor : Colors.grey,
-    );
-  }
-
-  TextStyle greyText() {
-    return const TextStyle(fontSize: 12, color: Colors.grey);
   }
 }
 
-// ==================== ORDER MODEL ====================
+// ==================== ORDER MODEL — SAME ====================
 class Order {
   final String totalAmount;
   final int status;
@@ -397,7 +494,6 @@ class Order {
 
   factory Order.fromJson(Map<String, dynamic> json) {
     try {
-      // Safe date parsing
       String formattedDate = 'N/A';
       if (json['created_at'] != null) {
         try {
@@ -408,7 +504,6 @@ class Order {
         }
       }
 
-      // Safe deliveredAt parsing
       DateTime? deliveredAt;
       if (json['updated_at'] != null &&
           json['updated_at'].toString().isNotEmpty) {
@@ -461,32 +556,32 @@ class Order {
   Color getStatusColor() {
     switch (status) {
       case 0:
-        return const Color.fromARGB(255, 237, 255, 229);
+        return const Color(0xFFE8F5E9);
       case 1:
-        return const Color.fromARGB(255, 229, 242, 255);
+        return const Color(0xFFE3F2FD);
       case 2:
-        return const Color.fromARGB(255, 255, 243, 229);
+        return const Color(0xFFFFF8E1);
       case 3:
-        return const Color.fromARGB(255, 255, 229, 229);
+        return const Color(0xFFFFEBEE);
       case 4:
-        return const Color.fromARGB(255, 229, 255, 242);
+        return const Color(0xFFE8F5E9);
       default:
-        return Colors.grey;
+        return Colors.grey.shade100;
     }
   }
 
   Color getStatusTextColor() {
     switch (status) {
       case 0:
-        return const Color.fromARGB(255, 41, 204, 114);
+        return const Color(0xFF2E7D32);
       case 1:
-        return const Color.fromARGB(255, 64, 143, 255);
+        return const Color(0xFF1565C0);
       case 2:
-        return const Color.fromARGB(255, 255, 194, 76);
+        return const Color(0xFFF57F17);
       case 3:
-        return const Color.fromARGB(255, 255, 56, 56);
+        return const Color(0xFFC62828);
       case 4:
-        return const Color.fromARGB(255, 56, 204, 113);
+        return const Color(0xFF2E7D32);
       default:
         return Colors.grey;
     }

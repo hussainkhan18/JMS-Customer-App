@@ -1,3 +1,7 @@
+// ============================================================
+// jal_card_page.dart — full file with friendly error handling
+// ============================================================
+
 import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:jms/models/jal_card_model.dart';
@@ -9,6 +13,59 @@ import 'package:jms/helper/snackbar_helper.dart';
 import 'package:provider/provider.dart';
 import '/helper/style.dart' as style;
 
+// ─────────────────────────────────────────────
+// 🔧 Friendly Error Parser
+// ─────────────────────────────────────────────
+class _ErrorParser {
+  static const _codeMessages = {
+    'not_found': 'No JAL card is linked to your account yet.',
+    'unauthorized': 'Your session has expired. Please log in again.',
+    'unauthenticated': 'Your session has expired. Please log in again.',
+    'forbidden': 'You don\'t have permission to view this.',
+    'server_error': 'Our servers are having trouble. Try again shortly.',
+    'internal_server_error':
+        'Our servers are having trouble. Try again shortly.',
+    'network_error': 'No internet connection. Check your network and retry.',
+    'timeout': 'Request timed out. Please try again.',
+    'bad_request': 'Something went wrong with your request.',
+    'validation_error': 'Some information is missing or invalid.',
+  };
+
+  /// Returns { message, isEmptyState }
+  static ({String message, bool isEmptyState}) parse(dynamic error) {
+    final raw = error.toString().replaceAll('AppException: ', '').toLowerCase();
+
+    for (final entry in _codeMessages.entries) {
+      if (raw.contains(entry.key)) {
+        final isEmptyState = entry.key == 'not_found';
+        return (message: entry.value, isEmptyState: isEmptyState);
+      }
+    }
+
+    // Network-level hints
+    if (raw.contains('socketexception') || raw.contains('failed host lookup')) {
+      return (
+        message: 'No internet connection. Check your network and retry.',
+        isEmptyState: false,
+      );
+    }
+    if (raw.contains('timeoutexception')) {
+      return (
+        message: 'Request timed out. Please try again.',
+        isEmptyState: false,
+      );
+    }
+
+    return (
+      message: 'Something unexpected happened. Please try again.',
+      isEmptyState: false,
+    );
+  }
+}
+
+// ─────────────────────────────────────────────
+// 📄 JalCardPage
+// ─────────────────────────────────────────────
 class JalCardPage extends StatefulWidget {
   const JalCardPage({super.key});
 
@@ -23,6 +80,7 @@ class _JalCardPageState extends State<JalCardPage>
 
   bool _isLoading = true;
   String? _errorMessage;
+  bool _isEmptyState = false; // ← true when NOT_FOUND
   JalCardResponse? _cardResponse;
   int _selectedCardIndex = 0;
 
@@ -42,17 +100,14 @@ class _JalCardPageState extends State<JalCardPage>
       duration: const Duration(milliseconds: 800),
       vsync: this,
     );
-    _fadeAnimation = CurvedAnimation(
-      parent: _fadeController,
-      curve: Curves.easeOut,
-    );
+    _fadeAnimation =
+        CurvedAnimation(parent: _fadeController, curve: Curves.easeOut);
     _slideAnimation = Tween<Offset>(
       begin: const Offset(0, 0.3),
       end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _slideController,
-      curve: Curves.easeOutCubic,
-    ));
+    ).animate(
+        CurvedAnimation(parent: _slideController, curve: Curves.easeOutCubic));
+
     _fetchJalCard();
   }
 
@@ -63,10 +118,14 @@ class _JalCardPageState extends State<JalCardPage>
     super.dispose();
   }
 
+  // ─────────────────────────────────────────────
+  // 🔄 Fetch
+  // ─────────────────────────────────────────────
   Future<void> _fetchJalCard() async {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _isEmptyState = false;
     });
 
     try {
@@ -75,10 +134,9 @@ class _JalCardPageState extends State<JalCardPage>
 
       if (customerId == null) {
         setState(() {
-          _errorMessage = 'User not logged in';
+          _errorMessage = 'You\'re not logged in. Please log in and try again.';
           _isLoading = false;
         });
-        showErrorSnackbar(context, 'User not logged in');
         return;
       }
 
@@ -91,25 +149,31 @@ class _JalCardPageState extends State<JalCardPage>
 
       if (_cardResponse!.data.isNotEmpty) {
         final activeIndex = _cardResponse!.data.indexWhere((c) => c.isValid);
-        if (activeIndex != -1) {
-          _selectedCardIndex = activeIndex;
-        }
+        if (activeIndex != -1) _selectedCardIndex = activeIndex;
       }
 
       _fadeController.forward();
       _slideController.forward();
     } catch (e) {
+      final parsed = _ErrorParser.parse(e);
+
       setState(() {
-        _errorMessage = e.toString().replaceAll('AppException: ', '');
         _isLoading = false;
+        _isEmptyState = parsed.isEmptyState;
+        // Only set _errorMessage for real errors, not empty state
+        _errorMessage = parsed.isEmptyState ? null : parsed.message;
       });
-      // Show error snackbar with user-friendly message
-      if (mounted) {
-        showErrorSnackbar(context, e);
+
+      // Show snackbar only for real errors
+      if (!parsed.isEmptyState && mounted) {
+        showErrorSnackbar(context, parsed.message);
       }
     }
   }
 
+  // ─────────────────────────────────────────────
+  // 🏗️ Build
+  // ─────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -125,154 +189,173 @@ class _JalCardPageState extends State<JalCardPage>
   }
 
   Widget _buildBody() {
-    if (_isLoading) {
-      return Center(
+    if (_isLoading) return _buildLoading();
+    if (_isEmptyState) return _buildEmptyState();
+    if (_errorMessage != null) return _buildError();
+    if (_cardResponse == null || _cardResponse!.data.isEmpty)
+      return _buildEmptyState();
+    return _buildCards();
+  }
+
+  // ─────────────────────────────────────────────
+  // ⏳ Loading
+  // ─────────────────────────────────────────────
+  Widget _buildLoading() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF0066FF).withOpacity(0.08),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+            ),
+            child: const CircularProgressIndicator(
+              color: Color(0xFF0066FF),
+              strokeWidth: 3,
+            ),
+          ),
+          const SizedBox(height: 24),
+          const Text(
+            'Loading your cards…',
+            style: TextStyle(
+              color: Color(0xFF6B7280),
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+              letterSpacing: -0.2,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ─────────────────────────────────────────────
+  // 🃏 Empty State  (no card linked — NOT an error)
+  // ─────────────────────────────────────────────
+  Widget _buildEmptyState() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 56,
-              height: 56,
-              padding: const EdgeInsets.all(12),
+              width: 88,
+              height: 88,
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF0066FF).withOpacity(0.08),
-                    blurRadius: 24,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
+                color: const Color(0xFFF3F4F6),
+                borderRadius: BorderRadius.circular(24),
               ),
-              child: const CircularProgressIndicator(
-                color: Color(0xFF0066FF),
-                strokeWidth: 3,
+              child: const Icon(
+                Icons.credit_card_off_rounded,
+                size: 44,
+                color: Color(0xFF9CA3AF),
               ),
             ),
             const SizedBox(height: 24),
             const Text(
-              'Loading your cards',
+              'No card linked yet',
+              style: TextStyle(
+                color: Color(0xFF1A1F36),
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.4,
+              ),
+            ),
+            const SizedBox(height: 10),
+            const Text(
+              'You don\'t have a JAL card linked to your\naccount. Please contact support to get one.',
+              textAlign: TextAlign.center,
               style: TextStyle(
                 color: Color(0xFF6B7280),
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
-                letterSpacing: -0.2,
+                fontSize: 14,
+                fontWeight: FontWeight.w400,
+                height: 1.6,
               ),
+            ),
+            const SizedBox(height: 32),
+            _buildActionButton(
+              label: 'Refresh',
+              icon: Icons.refresh_rounded,
+              onPressed: _fetchJalCard,
             ),
           ],
         ),
-      );
-    }
+      ),
+    );
+  }
 
-    if (_errorMessage != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFEF2F2),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Icon(
-                  Icons.error_outline_rounded,
-                  size: 40,
-                  color: Color(0xFFEF4444),
-                ),
+  // ─────────────────────────────────────────────
+  // ❌ Error State  (network / server issue)
+  // ─────────────────────────────────────────────
+  Widget _buildError() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 88,
+              height: 88,
+              decoration: BoxDecoration(
+                color: const Color(0xFFFEF2F2),
+                borderRadius: BorderRadius.circular(24),
               ),
-              const SizedBox(height: 24),
-              const Text(
-                'Something went wrong',
-                style: TextStyle(
-                  color: Color(0xFF1A1F36),
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.3,
-                ),
+              child: const Icon(
+                Icons.wifi_off_rounded, // feels more natural for most errors
+                size: 44,
+                color: Color(0xFFEF4444),
               ),
-              const SizedBox(height: 8),
-              Text(
-                _errorMessage!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Color(0xFF6B7280),
-                  fontSize: 14,
-                  fontWeight: FontWeight.w400,
-                  height: 1.5,
-                  letterSpacing: -0.1,
-                ),
+            ),
+            const SizedBox(height: 24),
+            const Text(
+              'Couldn\'t load your cards',
+              style: TextStyle(
+                color: Color(0xFF1A1F36),
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.4,
               ),
-              const SizedBox(height: 32),
-              _buildActionButton(
-                label: 'Try Again',
-                icon: Icons.refresh_rounded,
-                onPressed: _fetchJalCard,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              _errorMessage!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Color(0xFF6B7280),
+                fontSize: 14,
+                fontWeight: FontWeight.w400,
+                height: 1.6,
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 32),
+            _buildActionButton(
+              label: 'Try Again',
+              icon: Icons.refresh_rounded,
+              onPressed: _fetchJalCard,
+            ),
+          ],
         ),
-      );
-    }
+      ),
+    );
+  }
 
-    if (_cardResponse == null || _cardResponse!.data.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF3F4F6),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Icon(
-                  Icons.credit_card_off_rounded,
-                  size: 40,
-                  color: Color(0xFF9CA3AF),
-                ),
-              ),
-              const SizedBox(height: 24),
-              const Text(
-                'No cards yet',
-                style: TextStyle(
-                  color: Color(0xFF1A1F36),
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.3,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'You don\'t have any JAL cards.\nContact support to get started.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Color(0xFF6B7280),
-                  fontSize: 14,
-                  fontWeight: FontWeight.w400,
-                  height: 1.5,
-                  letterSpacing: -0.1,
-                ),
-              ),
-              const SizedBox(height: 32),
-              _buildActionButton(
-                label: 'Refresh',
-                icon: Icons.refresh_rounded,
-                onPressed: _fetchJalCard,
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
+  // ─────────────────────────────────────────────
+  // ✅ Cards
+  // ─────────────────────────────────────────────
+  Widget _buildCards() {
     return FadeTransition(
       opacity: _fadeAnimation,
       child: SlideTransition(
@@ -282,8 +365,6 @@ class _JalCardPageState extends State<JalCardPage>
           padding: const EdgeInsets.only(bottom: 32),
           children: [
             const SizedBox(height: 8),
-
-            // Account Info Section
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Column(
@@ -295,7 +376,6 @@ class _JalCardPageState extends State<JalCardPage>
                       color: Color(0xFF6B7280),
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
-                      letterSpacing: -0.1,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -313,17 +393,12 @@ class _JalCardPageState extends State<JalCardPage>
                 ],
               ),
             ),
-
             const SizedBox(height: 32),
-
-            // Card Display
             FlippableCard(
               card: _cardResponse!.data[_selectedCardIndex],
               customerName: _cardResponse!.customerName,
             ),
-
             const SizedBox(height: 24),
-
             if (_cardResponse!.data.length > 1) ...[
               const SizedBox(height: 40),
               _buildCardSelector(),
@@ -334,6 +409,9 @@ class _JalCardPageState extends State<JalCardPage>
     );
   }
 
+  // ─────────────────────────────────────────────
+  // 🔘 Shared Action Button
+  // ─────────────────────────────────────────────
   Widget _buildActionButton({
     required String label,
     required IconData icon,
@@ -355,34 +433,30 @@ class _JalCardPageState extends State<JalCardPage>
         style: ElevatedButton.styleFrom(
           backgroundColor: const Color(0xFF0066FF),
           foregroundColor: Colors.white,
-          padding: const EdgeInsets.symmetric(
-            horizontal: 32,
-            vertical: 16,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
           elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-          ),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(icon, size: 20),
             const SizedBox(width: 10),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                letterSpacing: -0.2,
-              ),
-            ),
+            Text(label,
+                style: const TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: -0.2)),
           ],
         ),
       ),
     );
   }
 
+  // ─────────────────────────────────────────────
+  // 🃏 Card Selector (multiple cards)
+  // ─────────────────────────────────────────────
   Widget _buildCardSelector() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -458,7 +532,6 @@ class _JalCardPageState extends State<JalCardPage>
                                     : const Color(0xFF6B7280),
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                letterSpacing: -0.1,
                               ),
                             ),
                             if (isSelected)
@@ -490,9 +563,7 @@ class _JalCardPageState extends State<JalCardPage>
                               const SizedBox(height: 6),
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
-                                ),
+                                    horizontal: 8, vertical: 3),
                                 decoration: BoxDecoration(
                                   color: const Color(0xFFEF4444),
                                   borderRadius: BorderRadius.circular(8),
@@ -523,9 +594,9 @@ class _JalCardPageState extends State<JalCardPage>
   }
 }
 
-/// ========================================================================
-/// FLIPPABLE CARD - ONE TAP AUTO FLIP
-/// ========================================================================
+// ============================================================
+// FlippableCard — unchanged
+// ============================================================
 class FlippableCard extends StatefulWidget {
   final JalCard card;
   final String customerName;
@@ -545,7 +616,7 @@ class _FlippableCardState extends State<FlippableCard>
   late AnimationController _controller;
   late Animation<double> _animation;
   bool _isFlipping = false;
-  bool _isRevealed = false; // Reveal state
+  bool _isRevealed = false;
 
   @override
   void initState() {
@@ -555,10 +626,7 @@ class _FlippableCardState extends State<FlippableCard>
       vsync: this,
     );
     _animation = Tween<double>(begin: 0, end: 1).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: Curves.easeInOutCubic,
-      ),
+      CurvedAnimation(parent: _controller, curve: Curves.easeInOutCubic),
     );
   }
 
@@ -570,18 +638,10 @@ class _FlippableCardState extends State<FlippableCard>
 
   void _handleTap() async {
     if (_isFlipping) return;
-
     setState(() => _isFlipping = true);
-
-    // Flip to back
     await _controller.forward();
-
-    // Stay on back for 1.5 seconds
     await Future.delayed(const Duration(milliseconds: 1500));
-
-    // Flip back to front
     await _controller.reverse();
-
     setState(() => _isFlipping = false);
   }
 
@@ -589,7 +649,6 @@ class _FlippableCardState extends State<FlippableCard>
   Widget build(BuildContext context) {
     return Column(
       children: [
-        // Card with flip
         GestureDetector(
           onTap: _handleTap,
           child: Container(
@@ -616,37 +675,22 @@ class _FlippableCardState extends State<FlippableCard>
                       : Transform(
                           transform: Matrix4.identity()..rotateY(pi),
                           alignment: Alignment.center,
-                          child: JalCardBack(
-                            isValid: widget.card.isValid,
-                          ),
+                          child: JalCardBack(isValid: widget.card.isValid),
                         ),
                 );
               },
             ),
           ),
         ),
-
         const SizedBox(height: 20),
-
-        // Reveal Button (NayaPay Style - below card)
         GestureDetector(
-          onTap: () {
-            setState(() {
-              _isRevealed = !_isRevealed;
-            });
-          },
+          onTap: () => setState(() => _isRevealed = !_isRevealed),
           child: Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: 20,
-              vertical: 12,
-            ),
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: const Color(0xFFE5E7EB),
-                width: 1,
-              ),
+              border: Border.all(color: const Color(0xFFE5E7EB)),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withOpacity(0.04),
@@ -672,7 +716,6 @@ class _FlippableCardState extends State<FlippableCard>
                     color: Color(0xFF1A1F36),
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    letterSpacing: -0.1,
                   ),
                 ),
               ],

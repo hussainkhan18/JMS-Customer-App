@@ -54,10 +54,21 @@ class UserViewModel extends ChangeNotifier {
       }),
     );
 
+    // Print response to console
+    debugPrint('=== LOGIN RESPONSE ===');
+    debugPrint('Status Code: ${response.statusCode}');
+    debugPrint('Response Body: ${response.body}');
+
     if (response.statusCode == 200) {
       final responseData = json.decode(response.body);
       if (responseData['success'] == true) {
         _currentUser = User.fromJson(responseData['user']);
+
+        // Log referral code
+        debugPrint('User Referral Code: ${_currentUser?.referralCode}');
+        debugPrint('User ID: ${_currentUser?.id}');
+        debugPrint('User Email: ${_currentUser?.email}');
+
         await saveUserToPreferences(_currentUser!);
         notifyListeners();
 
@@ -75,11 +86,14 @@ class UserViewModel extends ChangeNotifier {
 
         return {'status': 'success', 'message': 'Login successful'};
       } else {
+        debugPrint('Login Error: ${responseData['message']}');
         return {'status': 'error', 'message': responseData['message']};
       }
     } else {
       final Map<String, dynamic> responseBody = jsonDecode(response.body);
       final String errorMessage = responseBody['message'] ?? 'Login failed';
+      debugPrint(
+          'Login Failed - Status: ${response.statusCode}, Error: $errorMessage');
       return {'status': 'error', 'message': errorMessage};
     }
   }
@@ -152,7 +166,7 @@ class UserViewModel extends ChangeNotifier {
     int userId,
     String address,
     String phone,
-    File profileImage,
+    File? profileImage,
   ) async {
     final url =
         "https://jalmanagementsystem.com/api/customer_update_profile/$userId";
@@ -161,16 +175,45 @@ class UserViewModel extends ChangeNotifier {
     request.fields["address"] = address;
     request.fields["phone_number"] = phone;
 
-    request.files.add(
-      await http.MultipartFile.fromPath("profile_image", profileImage.path),
-    );
+    if (profileImage != null) {
+      request.files.add(
+        await http.MultipartFile.fromPath("profile_image", profileImage.path),
+      );
+    } else {
+      final existingImagePath = _currentUser?.profile_image ?? '';
+      if (existingImagePath.isNotEmpty) {
+        try {
+          // ✅ Full URL check
+          final imageUrl = existingImagePath.startsWith('http')
+              ? existingImagePath
+              : "https://jalmanagementsystem.com/public/uploads/$existingImagePath";
+
+          final imageResponse = await http.get(Uri.parse(imageUrl));
+          if (imageResponse.statusCode == 200) {
+            final tempDir = await Directory.systemTemp.createTemp();
+            final tempFile = File('${tempDir.path}/profile_image.jpg');
+            await tempFile.writeAsBytes(imageResponse.bodyBytes);
+            request.files.add(
+              await http.MultipartFile.fromPath("profile_image", tempFile.path),
+            );
+          }
+        } catch (e) {
+          debugPrint("Failed to fetch existing image: $e");
+        }
+      }
+    }
 
     var response = await request.send();
     var responseBody = await response.stream.bytesToString();
+    debugPrint("UPDATE PROFILE status: ${response.statusCode}");
+    debugPrint("UPDATE PROFILE body: $responseBody");
     final responseData = json.decode(responseBody);
 
     if (response.statusCode == 200 && responseData["success"] == true) {
-      String profileImageUrl = responseData["profile_image_url"] ?? "";
+      // ✅ customer object se image URL lo
+      final customer = responseData["customer"];
+      String profileImageUrl =
+          customer["profile_image"] ?? _currentUser?.profile_image ?? "";
 
       _currentUser = User(
         id: _currentUser?.id ?? 0,

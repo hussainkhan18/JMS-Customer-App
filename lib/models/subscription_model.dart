@@ -79,14 +79,22 @@ class Subscription {
 
   factory Subscription.fromJson(Map<String, dynamic> json) {
     return Subscription(
-      id: (json['id'] ?? 0) as int,
-      itemId: (json['item_id'] ?? 0) as int,
+      id: json['id'] is int
+          ? json['id']
+          : int.tryParse(json['id'].toString()) ?? 0,
+      itemId: json['item_id'] is int
+          ? json['item_id']
+          : int.tryParse(json['item_id'].toString()) ?? 0,
 
       // item can be null, so keep it safe
       itemName: (json['item']?['name'] ?? '').toString(),
 
-      customerId: (json['customer_id'] ?? 0) as int,
-      buyingQuantity: (json['buying_quantity'] ?? 0) as int,
+      customerId: json['customer_id'] is int
+          ? json['customer_id']
+          : int.tryParse(json['customer_id'].toString()) ?? 0,
+      buyingQuantity: json['buying_quantity'] is int
+          ? json['buying_quantity']
+          : int.tryParse(json['buying_quantity'].toString()) ?? 0,
 
       frequency: (json['frequency'] ?? '').toString(),
       timeStart: (json['time_start'] ?? '').toString(),

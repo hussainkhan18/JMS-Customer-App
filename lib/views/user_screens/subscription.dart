@@ -30,6 +30,7 @@ class _SubscriptionState extends State<Subscription> {
   TimeOfDay? startTime;
   TimeOfDay? endTime;
   PaymentType _paymentType = PaymentType.jalCard;
+  bool _isSubmitting = false;
 
   @override
   void initState() {
@@ -456,15 +457,24 @@ class _SubscriptionState extends State<Subscription> {
                 RoundedRectangleBorder(borderRadius: BorderRadius.circular(50)),
             elevation: 2,
           ),
-          onPressed: vm.isLoading ? null : _onSubscribe,
-          child: const Text(
-            'Subscribe',
-            style: TextStyle(
-              color: Colors.white,
-              fontFamily: 'medium',
-              fontSize: 16,
-            ),
-          ),
+          onPressed: _isSubmitting ? null : _onSubscribe,
+          child: _isSubmitting
+              ? const SizedBox(
+                  height: 20,
+                  width: 20,
+                  child: CircularProgressIndicator(
+                    color: Colors.white,
+                    strokeWidth: 2.5,
+                  ),
+                )
+              : const Text(
+                  'Subscribe',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontFamily: 'medium',
+                    fontSize: 16,
+                  ),
+                ),
         ),
       ),
     );
@@ -476,6 +486,7 @@ class _SubscriptionState extends State<Subscription> {
     final vm = Provider.of<SubscriptionViewModel>(context, listen: false);
     final userVM = Provider.of<UserViewModel>(context, listen: false);
 
+    // Validation
     if (selectedProduct == null ||
         quantityController.text.isEmpty ||
         startTime == null ||
@@ -483,57 +494,38 @@ class _SubscriptionState extends State<Subscription> {
         addressController.text.isEmpty ||
         (tabID == 'Weekly' && selectedDay == null) ||
         (tabID == 'Monthly' && selectedDate == null)) {
-      showWarningSnackbar(
-        context,
-        'Please fill all required fields',
-      );
+      showWarningSnackbar(context, 'Please fill all required fields');
       return;
     }
 
     final customerId = userVM.currentUser?.id;
     if (customerId == null) {
-      showErrorSnackbar(
-        context,
-        'User not logged in',
-      );
+      showErrorSnackbar(context, 'User not logged in');
       return;
     }
 
-    String timeStart =
+    final timeStart =
         "${startTime!.hour.toString().padLeft(2, '0')}:${startTime!.minute.toString().padLeft(2, '0')}";
-    String timeEnd =
+    final timeEnd =
         "${endTime!.hour.toString().padLeft(2, '0')}:${endTime!.minute.toString().padLeft(2, '0')}";
 
-    // Validate time range - start time must be different from end time
     if (timeStart == timeEnd) {
-      showWarningSnackbar(
-        context,
-        'Start time and end time must be different',
-      );
+      showWarningSnackbar(context, 'Start time and end time must be different');
       return;
     }
 
-    // Validate that end time is after start time
-    final startTimeMinutes = startTime!.hour * 60 + startTime!.minute;
-    final endTimeMinutes = endTime!.hour * 60 + endTime!.minute;
-
-    if (endTimeMinutes <= startTimeMinutes) {
-      showWarningSnackbar(
-        context,
-        'End time must be after start time',
-      );
+    final startMinutes = startTime!.hour * 60 + startTime!.minute;
+    final endMinutes = endTime!.hour * 60 + endTime!.minute;
+    if (endMinutes <= startMinutes) {
+      showWarningSnackbar(context, 'End time must be after start time');
       return;
     }
 
-    // Convert payment type enum to API string value
     final paymentTypeValue =
         _paymentType == PaymentType.jalCard ? 'jal_card' : 'cash';
 
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator()),
-    );
+    // ✅ Sirf button loader — no dialog
+    setState(() => _isSubmitting = true);
 
     try {
       bool success = false;
@@ -575,10 +567,6 @@ class _SubscriptionState extends State<Subscription> {
         );
       }
 
-      if (mounted) {
-        Navigator.pop(context);
-      }
-
       if (success) {
         setState(() {
           selectedProduct = null;
@@ -591,25 +579,15 @@ class _SubscriptionState extends State<Subscription> {
           selectedDate = null;
           _paymentType = PaymentType.jalCard;
         });
-
-        showSuccessSnackbar(
-          context,
-          'Subscription created successfully!',
-        );
+        showSuccessSnackbar(context, 'Subscription created successfully!');
       } else {
         showErrorSnackbar(
-          context,
-          'Failed to create subscription. Please try again.',
-        );
+            context, 'Failed to create subscription. Please try again.');
       }
     } catch (e) {
-      if (mounted) {
-        Navigator.pop(context);
-      }
-      showErrorSnackbar(
-        context,
-        'Error: ${e.toString()}',
-      );
+      showErrorSnackbar(context, 'Something went wrong. Please try again.');
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false); // ✅ always reset
     }
   }
 }

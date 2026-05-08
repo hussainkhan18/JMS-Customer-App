@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:jms/helper/style.dart';
 import 'package:jms/routes/app_routes.dart';
 import 'package:jms/services/api_service.dart';
+import 'package:jms/view_models/auth/otp_view_model.dart';
 import 'package:jms/view_models/auth/user_view_model.dart';
 import 'package:jms/view_models/cart_view_model.dart';
 import 'package:jms/view_models/chat_view_model.dart';
@@ -62,6 +63,7 @@ Future<void> main() async {
         ChangeNotifierProvider(create: (_) => ChatViewModel()),
         ChangeNotifierProvider(create: (_) => SubscriptionViewModel()),
         ChangeNotifierProvider(create: (_) => HelpViewModel(apiService)),
+        ChangeNotifierProvider(create: (_) => OtpViewModel()),
       ],
       child: const MyApp(),
     ),

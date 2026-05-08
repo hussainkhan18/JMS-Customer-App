@@ -4,7 +4,6 @@ import 'package:jms/routes/app_routes.dart';
 import 'package:jms/view_models/auth/user_view_model.dart';
 import 'package:jms/view_models/cart_view_model.dart';
 import 'package:provider/provider.dart';
-import '/helper/style.dart' as style;
 
 enum PaymentMethod { cod, jalCard, creditCard }
 
@@ -16,6 +15,9 @@ class CheckoutPage extends StatefulWidget {
 }
 
 class _CheckoutPageState extends State<CheckoutPage> {
+  static const Color _navy = Color(0xFF1A3D6E);
+  static const Color _accent = Color(0xFF1A73B0);
+
   int emptyBottleCount = 0;
 
   final TextEditingController _addressController = TextEditingController();
@@ -42,26 +44,16 @@ class _CheckoutPageState extends State<CheckoutPage> {
     super.dispose();
   }
 
-  /// 🔥 AUTO FILL JAL CARD
   Future<void> _autoFillJalCard(BuildContext context) async {
     try {
       setState(() => _isLoadingJalCard = true);
-
       final userViewModel = Provider.of<UserViewModel>(context, listen: false);
       final cartViewModel = Provider.of<CartViewModel>(context, listen: false);
-
       final int? customerId = userViewModel.currentUser!.id;
-
       final response = await cartViewModel.apiService.getJalCard(customerId!);
-
-      // Convert response to model
       final jalCardResponse = JalCardResponse.fromJson(response);
-
       if (jalCardResponse.status && jalCardResponse.data.isNotEmpty) {
-        final JalCard card = jalCardResponse.data[0];
-
-        // 🔥 AUTO FILL TextField
-        _jalCardController.text = card.cardNo;
+        _jalCardController.text = jalCardResponse.data[0].cardNo;
       }
     } catch (e) {
       debugPrint('JAL Card autofill error: $e');
@@ -73,177 +65,167 @@ class _CheckoutPageState extends State<CheckoutPage> {
   @override
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final cartViewModel = Provider.of<CartViewModel>(context);
 
     return Scaffold(
       resizeToAvoidBottomInset: true,
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        // actions: [
-        //   IconButton(
-        //     onPressed: () {},
-        //     icon: const Icon(Icons.science_outlined),
-        //   )
-        // ],
-        elevation: 0,
-        backgroundColor: Colors.white,
-        automaticallyImplyLeading: true,
-        iconTheme: const IconThemeData(color: style.appColor),
-        title: const Text('Checkout'),
-        centerTitle: false,
-        titleTextStyle: style.pageTitle(),
+      backgroundColor: const Color(0xFFF5F7FA),
+      body: Column(
+        children: [
+          // ── Gradient Header ──
+          _buildGradientHeader(cartViewModel),
+
+          // ── Scrollable Body ──
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+              children: [
+                _buildProductsCard(cartViewModel),
+                const SizedBox(height: 10),
+                // Address + Coupon side by side
+                // Row(
+                //   crossAxisAlignment: CrossAxisAlignment.start,
+                //   children: [
+                //     Expanded(child: _buildAddressCard()),
+                //     const SizedBox(width: 10),
+                //     Expanded(child: _buildCouponCard(cartViewModel)),
+                //   ],
+                // ),
+                _buildAddressCard(),
+                const SizedBox(height: 10),
+                _buildCouponCard(cartViewModel),
+                const SizedBox(height: 10),
+                _buildPaymentCard(),
+                const SizedBox(height: 10),
+                _buildJalField(),
+                const SizedBox(height: 10),
+                _buildEmptyBottlesCard(),
+              ],
+            ),
+          ),
+        ],
       ),
-      body: _buildBody(),
       bottomNavigationBar: AnimatedPadding(
         duration: const Duration(milliseconds: 180),
         curve: Curves.easeOut,
         padding: EdgeInsets.only(bottom: bottomInset),
         child: SafeArea(
           top: false,
-          child: _buildBottomContainer(context),
+          child: _buildBottomBar(context),
         ),
       ),
     );
   }
 
-  Widget _buildBody() {
-    final cartViewModel = Provider.of<CartViewModel>(context);
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        _buildProductsCard(cartViewModel),
-        const SizedBox(height: 12),
-        _buildAddressField(),
-        const SizedBox(height: 12),
-        _buildCouponField(cartViewModel),
-        const SizedBox(height: 12),
-        _buildPaymentMethod(),
-        const SizedBox(height: 14),
-        _buildJalField(),
-        const SizedBox(height: 12),
-        _buildEmptyBottleCounter(),
-      ],
-    );
-  }
-
-  Widget _buildProductsCard(CartViewModel cartViewModel) {
-    return Material(
-      elevation: 1.5,
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(14.0),
-      child: Container(
-        decoration: BoxDecoration(
-          border: Border.all(color: Colors.black26, width: 1),
-          borderRadius: BorderRadius.circular(14),
+  // ── GRADIENT HEADER ──
+  Widget _buildGradientHeader(CartViewModel cartViewModel) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF1A3D6E), Color(0xFF1A73B0)],
         ),
+      ),
+      child: SafeArea(
+        bottom: false,
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(18, 20, 18, 12),
-              child: Text(
-                'Products',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black87,
-                ),
+            // Appbar row
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 16, 0),
+              child: Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.arrow_back_ios_new,
+                        color: Colors.white, size: 18),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                  const Text(
+                    'Checkout',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
             ),
-            SizedBox(
-              height: 220,
-              child: cartViewModel.items.isEmpty
-                  ? const Center(
-                      child: Text(
-                        'No items in cart',
-                        style: TextStyle(color: Colors.grey, fontSize: 15),
-                      ),
-                    )
-                  : Scrollbar(
-                      controller: _scrollController,
-                      thumbVisibility: true,
-                      thickness: 6,
-                      radius: const Radius.circular(10),
-                      child: ListView.builder(
-                        controller: _scrollController,
-                        padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
-                        itemCount: cartViewModel.items.length,
-                        itemBuilder: (context, index) {
-                          final item =
-                              cartViewModel.items.keys.elementAt(index);
-                          final quantity = cartViewModel.items[item]!;
-                          final price =
-                              (double.tryParse(item.salePrice) ?? 0.0) *
-                                  quantity;
-
-                          return Container(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            padding: const EdgeInsets.symmetric(
-                                vertical: 8, horizontal: 4),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(10),
-                              color: Colors.grey[50],
+            const SizedBox(height: 10),
+            // Summary pill
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: Colors.white.withOpacity(0.25)),
+                ),
+                child: Row(
+                  children: [
+                    // Total
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Order Total',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.white.withOpacity(0.7),
                             ),
-                            child: Row(
-                              children: [
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: Image.network(
-                                    item.itemImg,
-                                    width: 64,
-                                    height: 64,
-                                    fit: BoxFit.cover,
-                                    errorBuilder:
-                                        (context, error, stackTrace) =>
-                                            Container(
-                                      width: 64,
-                                      height: 64,
-                                      color: Colors.grey[300],
-                                      child: const Icon(Icons.broken_image,
-                                          color: Colors.grey),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        item.name,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: 15,
-                                          color: Colors.black87,
-                                        ),
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        'RS ${(double.tryParse(item.salePrice) ?? 0.0).toStringAsFixed(2)} × $quantity',
-                                        style: TextStyle(
-                                          color: Colors.grey[700],
-                                          fontSize: 13,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Text(
-                                  'RS ${price.toStringAsFixed(2)}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 15,
-                                    color: Colors.black87,
-                                  ),
-                                ),
-                              ],
+                          ),
+                          const SizedBox(height: 3),
+                          Consumer<CartViewModel>(
+                            builder: (_, cart, __) => Text(
+                              'RS ${cart.totalPrice.toStringAsFixed(2)}',
+                              style: const TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
                             ),
-                          );
-                        },
+                          ),
+                        ],
                       ),
                     ),
+                    // Divider
+                    Container(
+                      width: 1,
+                      height: 36,
+                      color: Colors.white.withOpacity(0.25),
+                      margin: const EdgeInsets.symmetric(horizontal: 16),
+                    ),
+                    // Item count
+                    Consumer<CartViewModel>(
+                      builder: (_, cart, __) => Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            'Items',
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: Colors.white.withOpacity(0.7),
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '${cart.items.length} product${cart.items.length == 1 ? '' : 's'}',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
@@ -251,174 +233,535 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
-  Widget _buildAddressField() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4.0),
-      child: TextField(
-        controller: _addressController,
-        decoration: InputDecoration(
-          labelText: 'Delivery Address',
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        ),
+  // ── SECTION CARD WRAPPER ──
+  Widget _sectionCard({
+    required String title,
+    required Color dotColor,
+    required IconData dotIcon,
+    required Widget child,
+  }) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE8E8E8)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 20,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(dotIcon, size: 11, color: Colors.white),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: _navy,
+                    letterSpacing: 0.3,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: Color(0xFFF0F0F0)),
+          child,
+        ],
       ),
     );
   }
 
-  Widget _buildCouponField(CartViewModel cartViewModel) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4.0),
+  // ── PRODUCTS CARD ──
+  Widget _buildProductsCard(CartViewModel cartViewModel) {
+    return _sectionCard(
+      title: 'Products',
+      dotColor: _navy,
+      dotIcon: Icons.shopping_bag_outlined,
+      child: SizedBox(
+        height: 200,
+        child: cartViewModel.items.isEmpty
+            ? const Center(
+                child: Text('No items in cart',
+                    style: TextStyle(color: Colors.grey, fontSize: 14)))
+            : Scrollbar(
+                controller: _scrollController,
+                thumbVisibility: true,
+                thickness: 5,
+                radius: const Radius.circular(10),
+                child: ListView.builder(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+                  itemCount: cartViewModel.items.length,
+                  itemBuilder: (context, index) {
+                    final item = cartViewModel.items.keys.elementAt(index);
+                    final quantity = cartViewModel.items[item]!;
+                    final price =
+                        (double.tryParse(item.salePrice) ?? 0.0) * quantity;
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF7F9FC),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFECECEC)),
+                      ),
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(9),
+                            child: Image.network(
+                              item.itemImg,
+                              width: 52,
+                              height: 52,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) => Container(
+                                width: 52,
+                                height: 52,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFDCE8F5),
+                                  borderRadius: BorderRadius.circular(9),
+                                ),
+                                child: const Icon(Icons.water_drop,
+                                    color: _accent, size: 22),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.name,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 13,
+                                    color: Color(0xFF1A1A1A),
+                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  'RS ${(double.tryParse(item.salePrice) ?? 0.0).toStringAsFixed(2)} × $quantity',
+                                  style: const TextStyle(
+                                      color: Color(0xFF888888), fontSize: 12),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            'RS ${price.toStringAsFixed(2)}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                              color: _navy,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+      ),
+    );
+  }
+
+  // ── ADDRESS CARD (half width) ──
+  // ── ADDRESS CARD — full width ──
+  Widget _buildAddressCard() {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE8E8E8)),
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 3))
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TextField(
-            controller: _couponController,
-            decoration: InputDecoration(
-              labelText: 'Enter Coupon Code (Optional)',
-              border:
-                  OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          // Header
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 20,
+                  height: 20,
+                  decoration: const BoxDecoration(
+                      color: Color(0xFF2E7D32), shape: BoxShape.circle),
+                  child: const Icon(Icons.location_on,
+                      size: 11, color: Colors.white),
+                ),
+                const SizedBox(width: 8),
+                const Text('Delivery Address',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: _navy,
+                        letterSpacing: 0.3)),
+              ],
             ),
           ),
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              if (cartViewModel.appliedCouponCode != null)
-                Row(
-                  children: [
-                    const Icon(Icons.check_circle,
-                        color: Colors.green, size: 16),
-                    const SizedBox(width: 4),
-                    Text(
-                      "Rs ${cartViewModel.couponDiscount.toStringAsFixed(2)} off",
-                      style: const TextStyle(
-                          color: Colors.green, fontWeight: FontWeight.bold),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        cartViewModel.removeCoupon();
-                        _couponController.clear();
-                      },
-                      child:
-                          const Text("Remove", style: TextStyle(fontSize: 12)),
-                    ),
-                  ],
-                )
-              else if (cartViewModel.couponMessage != null)
-                Text(cartViewModel.couponMessage!,
-                    style: const TextStyle(color: Colors.green)),
-              ElevatedButton(
-                onPressed: cartViewModel.isApplyingCoupon
-                    ? null
-                    : () => cartViewModel.applyCoupon(
-                        _couponController.text, context),
-                style: ElevatedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  backgroundColor: style.appColor,
-                  textStyle: const TextStyle(fontFamily: 'medium'),
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                ),
-                child: cartViewModel.isApplyingCoupon
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Text('Apply Coupon'),
+          const Divider(height: 1, color: Color(0xFFF0F0F0)),
+          // Field
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: TextField(
+              controller: _addressController,
+              style: const TextStyle(fontSize: 13, color: Color(0xFF1A1A1A)),
+              maxLines: 2,
+              decoration: InputDecoration(
+                hintText: 'Enter your delivery address...',
+                hintStyle: const TextStyle(fontSize: 12, color: Colors.grey),
+                prefixIcon:
+                    const Icon(Icons.home_outlined, color: _accent, size: 18),
+                isDense: true,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: Color(0xFFE0E0E0))),
+                enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: Color(0xFFE0E0E0))),
+                focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: _accent, width: 1.5)),
               ),
-            ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildPaymentMethod() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4.0),
-      child: Material(
-        elevation: 1.0,
+// ── COUPON CARD — full width ──
+  Widget _buildCouponCard(CartViewModel cartViewModel) {
+    return Container(
+      decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12.0),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border.all(color: Colors.black26),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: 20),
-              const Center(
-                child: Text(
-                  'Payment Method',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE8E8E8)),
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 3))
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 20,
+                  height: 20,
+                  decoration: const BoxDecoration(
+                      color: Color(0xFFF9A825), shape: BoxShape.circle),
+                  child: const Icon(Icons.local_offer,
+                      size: 11, color: Colors.white),
                 ),
-              ),
-              const SizedBox(height: 10),
-              RadioListTile<PaymentMethod>(
-                activeColor: Colors.green,
-                title: const Row(
-                  children: [
-                    Icon(Icons.attach_money, color: Colors.green),
-                    SizedBox(width: 8),
-                    Text('Cash on Delivery',
-                        style: TextStyle(fontWeight: FontWeight.w900)),
-                  ],
-                ),
-                value: PaymentMethod.cod,
-                groupValue: _paymentMethod,
-                onChanged: (val) {
-                  if (val == null) return;
-                  setState(() {
-                    _paymentMethod = val;
-                    _jalCardController.clear();
-                  });
-                },
-              ),
-              RadioListTile<PaymentMethod>(
-                activeColor: style.appColor,
-                title: const Row(
-                  children: [
-                    Icon(Icons.card_membership_rounded),
-                    SizedBox(width: 8),
-                    Text('JAL-Card'),
-                  ],
-                ),
-                value: PaymentMethod.jalCard,
-                groupValue: _paymentMethod,
-                onChanged: (val) async {
-                  if (val == null) return;
-                  setState(() {
-                    _paymentMethod = val;
-                    _jalCardController.clear();
-                  });
-                  await _autoFillJalCard(context);
-                },
-              ),
-              RadioListTile<PaymentMethod>(
-                value: PaymentMethod.creditCard,
-                groupValue: _paymentMethod,
-                onChanged: null, // 🔥 NULL = DISABLED / FREEZE
-                title: const Row(
-                  children: [
-                    Icon(Icons.credit_card, color: Colors.grey),
-                    SizedBox(width: 8),
-                    Text(
-                      'Credit Card',
+                const SizedBox(width: 8),
+                const Text('Coupon Code',
+                    style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: _navy,
+                        letterSpacing: 0.3)),
+                const SizedBox(width: 6),
+                // Optional tag
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF8E1),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFFFFE082)),
+                  ),
+                  child: const Text('Optional',
                       style: TextStyle(
-                        color: Colors.grey,
-                        fontWeight: FontWeight.w600,
+                          fontSize: 9,
+                          color: Color(0xFFF9A825),
+                          fontWeight: FontWeight.w600)),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1, color: Color(0xFFF0F0F0)),
+          // Field + button row
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _couponController,
+                        style: const TextStyle(
+                            fontSize: 13, color: Color(0xFF1A1A1A)),
+                        decoration: InputDecoration(
+                          hintText: 'Enter coupon code...',
+                          hintStyle:
+                              const TextStyle(fontSize: 12, color: Colors.grey),
+                          prefixIcon: const Icon(
+                              Icons.confirmation_number_outlined,
+                              color: _accent,
+                              size: 18),
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 13),
+                          border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide:
+                                  const BorderSide(color: Color(0xFFE0E0E0))),
+                          enabledBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide:
+                                  const BorderSide(color: Color(0xFFE0E0E0))),
+                          focusedBorder: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              borderSide:
+                                  const BorderSide(color: _accent, width: 1.5)),
+                        ),
                       ),
+                    ),
+                    const SizedBox(width: 10),
+                    // Apply button
+                    ElevatedButton(
+                      onPressed: cartViewModel.isApplyingCoupon
+                          ? null
+                          : () => cartViewModel.applyCoupon(
+                              _couponController.text, context),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _navy,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 18, vertical: 13),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                        textStyle: const TextStyle(
+                            fontSize: 12, fontWeight: FontWeight.w600),
+                        elevation: 0,
+                      ),
+                      child: cartViewModel.isApplyingCoupon
+                          ? const SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white))
+                          : const Text('Apply'),
                     ),
                   ],
                 ),
+                // Discount applied state
+                if (cartViewModel.appliedCouponCode != null) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE8F5E9),
+                      borderRadius: BorderRadius.circular(9),
+                      border: Border.all(color: const Color(0xFFA5D6A7)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.check_circle,
+                            color: Colors.green, size: 15),
+                        const SizedBox(width: 8),
+                        Text(
+                          'RS ${cartViewModel.couponDiscount.toStringAsFixed(2)} discount applied!',
+                          style: const TextStyle(
+                              color: Color(0xFF2E7D32),
+                              fontWeight: FontWeight.w600,
+                              fontSize: 12),
+                        ),
+                        const Spacer(),
+                        GestureDetector(
+                          onTap: () {
+                            cartViewModel.removeCoupon();
+                            _couponController.clear();
+                          },
+                          child: const Text('Remove',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  color: Colors.redAccent,
+                                  fontWeight: FontWeight.w500)),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── PAYMENT METHOD CARD ──
+  Widget _buildPaymentCard() {
+    return _sectionCard(
+      title: 'Payment Method',
+      dotColor: const Color(0xFFF9A825),
+      dotIcon: Icons.credit_card_outlined,
+      child: Column(
+        children: [
+          _paymentTile(
+            value: PaymentMethod.cod,
+            label: 'Cash on Delivery',
+            icon: Icons.attach_money_rounded,
+            iconBg: const Color(0xFFE8F5E9),
+            iconColor: const Color(0xFF2E7D32),
+            onChanged: (val) {
+              if (val == null) return;
+              setState(() {
+                _paymentMethod = val;
+                _jalCardController.clear();
+              });
+            },
+          ),
+          _paymentTile(
+            value: PaymentMethod.jalCard,
+            label: 'JAL Card',
+            icon: Icons.card_membership_rounded,
+            iconBg: const Color(0xFFE8F0FB),
+            iconColor: _accent,
+            onChanged: (val) async {
+              if (val == null) return;
+              setState(() {
+                _paymentMethod = val;
+                _jalCardController.clear();
+              });
+              await _autoFillJalCard(context);
+            },
+          ),
+          _paymentTile(
+            value: PaymentMethod.creditCard,
+            label: 'Credit Card',
+            icon: Icons.credit_card,
+            iconBg: const Color(0xFFF5F5F5),
+            iconColor: Colors.grey,
+            onChanged: null,
+            disabled: true,
+            isLast: true,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _paymentTile({
+    required PaymentMethod value,
+    required String label,
+    required IconData icon,
+    required Color iconBg,
+    required Color iconColor,
+    required Function(PaymentMethod?)? onChanged,
+    bool disabled = false,
+    bool isLast = false,
+  }) {
+    final isSelected = _paymentMethod == value;
+    return Opacity(
+      opacity: disabled ? 0.4 : 1.0,
+      child: InkWell(
+        onTap: disabled ? null : () => onChanged?.call(value),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            border: isLast
+                ? null
+                : const Border(bottom: BorderSide(color: Color(0xFFF5F5F5))),
+            color: isSelected ? const Color(0xFFF0F5FF) : Colors.transparent,
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                    color: iconBg, borderRadius: BorderRadius.circular(9)),
+                child: Icon(icon, size: 16, color: iconColor),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: disabled ? Colors.grey : const Color(0xFF1A1A1A),
+                  ),
+                ),
+              ),
+              if (disabled)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF5F5F5),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text('Soon',
+                      style: TextStyle(fontSize: 10, color: Colors.grey)),
+                )
+              else
+                Container(
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: isSelected ? _navy : Colors.grey.shade300,
+                      width: 1.5,
+                    ),
+                  ),
+                  child: isSelected
+                      ? Center(
+                          child: Container(
+                            width: 9,
+                            height: 9,
+                            decoration: const BoxDecoration(
+                              color: _navy,
+                              shape: BoxShape.circle,
+                            ),
+                          ),
+                        )
+                      : null,
+                ),
             ],
           ),
         ),
@@ -426,67 +769,118 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
+  // ── JAL CARD FIELD ──
   Widget _buildJalField() {
     final bool isJalSelected = _paymentMethod == PaymentMethod.jalCard;
+    if (!isJalSelected) return const SizedBox.shrink();
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4.0),
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE8E8E8)),
+        boxShadow: [
+          BoxShadow(
+              color: Colors.black.withOpacity(0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 3))
+        ],
+      ),
+      padding: const EdgeInsets.all(14),
       child: TextField(
         controller: _jalCardController,
-        enabled: !_isLoadingJalCard && isJalSelected,
+        enabled: !_isLoadingJalCard,
+        style: const TextStyle(fontSize: 13),
         decoration: InputDecoration(
-          labelText: 'Enter JAL-Card',
+          labelText: 'JAL Card Number',
           hintText: _isLoadingJalCard
               ? 'Fetching card...'
-              : 'Select JAL-Card to enter code',
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              : 'Auto-filled or enter manually',
+          prefixIcon: const Icon(Icons.card_membership_rounded, color: _accent),
+          suffixIcon: _isLoadingJalCard
+              ? const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: _accent)))
+              : null,
+          border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: Color(0xFFE0E0E0))),
+          enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: Color(0xFFE0E0E0))),
+          focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(10),
+              borderSide: const BorderSide(color: _accent, width: 1.5)),
         ),
       ),
     );
   }
 
-  Widget _buildEmptyBottleCounter() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4.0),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          border: Border.all(color: Colors.black26),
-          borderRadius: BorderRadius.circular(12),
-        ),
+  // ── EMPTY BOTTLES CARD ──
+  Widget _buildEmptyBottlesCard() {
+    return _sectionCard(
+      title: 'Empty Bottles',
+      dotColor: const Color(0xFF7B1FA2),
+      dotIcon: Icons.recycling,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
+            // Bottle icons preview
             SizedBox(
-              width: 110,
-              height: 50,
+              width: 80,
+              height: 40,
               child: Stack(
                 children: List.generate(
-                  emptyBottleCount,
+                  emptyBottleCount > 4 ? 4 : emptyBottleCount,
                   (index) => Positioned(
-                    left: index * 10.0,
+                    left: index * 14.0,
                     child: Image.asset(
                       'assets/images/empty_bottle.png',
-                      width: 50,
-                      height: 50,
+                      width: 38,
+                      height: 38,
                     ),
                   ),
                 ),
               ),
             ),
-            const Text('Empty Bottles:', style: TextStyle(fontSize: 15)),
-            IconButton(
-              icon: const Icon(Icons.remove_circle_outline),
-              onPressed: () => setState(() => emptyBottleCount =
-                  emptyBottleCount > 0 ? emptyBottleCount - 1 : 0),
+            const Expanded(
+              child: Text(
+                'Return Bottles',
+                style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: Color(0xFF1A1A1A)),
+              ),
             ),
-            Text(
-              '$emptyBottleCount',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
-            IconButton(
-              icon: const Icon(Icons.add_circle_outline),
-              onPressed: () => setState(() => emptyBottleCount =
-                  emptyBottleCount < 9 ? emptyBottleCount + 1 : 9),
+            // Counter
+            Row(
+              children: [
+                _counterBtn(
+                  icon: Icons.remove,
+                  onTap: () => setState(() => emptyBottleCount =
+                      emptyBottleCount > 0 ? emptyBottleCount - 1 : 0),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Text(
+                    '$emptyBottleCount',
+                    style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF1A1A1A)),
+                  ),
+                ),
+                _counterBtn(
+                  icon: Icons.add,
+                  onTap: () => setState(() => emptyBottleCount =
+                      emptyBottleCount < 9 ? emptyBottleCount + 1 : 9),
+                ),
+              ],
             ),
           ],
         ),
@@ -494,76 +888,86 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
   }
 
-  Widget _buildBottomContainer(BuildContext context) {
+  Widget _counterBtn({required IconData icon, required VoidCallback onTap}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 32,
+        height: 32,
+        decoration: BoxDecoration(
+          border: Border.all(color: _navy, width: 1.5),
+          borderRadius: BorderRadius.circular(9),
+        ),
+        child: Icon(icon, color: _navy, size: 16),
+      ),
+    );
+  }
+
+  // ── BOTTOM BAR ──
+  Widget _buildBottomBar(BuildContext context) {
     return Consumer<CartViewModel>(
-      builder: (context, cartViewModel, child) {
+      builder: (context, cartViewModel, _) {
         return Container(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
           decoration: BoxDecoration(
             color: Colors.white,
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.1),
-                offset: const Offset(0, -1),
-                blurRadius: 10,
+                color: Colors.black.withOpacity(0.08),
+                offset: const Offset(0, -2),
+                blurRadius: 12,
               ),
             ],
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Divider(height: 1),
+              // Strikethrough if discount applied
               if (cartViewModel.originalTotal != cartViewModel.totalPrice)
                 Padding(
-                  padding: const EdgeInsets.only(top: 8, bottom: 4),
+                  padding: const EdgeInsets.only(bottom: 4),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text('Subtotal',
-                          style: TextStyle(color: Colors.grey)),
+                          style: TextStyle(fontSize: 13, color: Colors.grey)),
                       Text(
                         'RS ${cartViewModel.originalTotal.toStringAsFixed(2)}',
                         style: const TextStyle(
-                          decoration: TextDecoration.lineThrough,
-                          color: Colors.grey,
-                        ),
+                            decoration: TextDecoration.lineThrough,
+                            color: Colors.grey,
+                            fontSize: 13),
                       ),
                     ],
                   ),
                 ),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text('Total',
-                        style: TextStyle(
-                            fontSize: 20,
-                            fontFamily: 'medium',
-                            fontWeight: FontWeight.bold)),
-                    Text(
-                      'RS ${cartViewModel.totalPrice.toStringAsFixed(2)}',
-                      style: const TextStyle(
-                          fontSize: 20,
-                          fontFamily: 'medium',
-                          color: Colors.green,
-                          fontWeight: FontWeight.bold),
-                    ),
-                  ],
-                ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Grand Total',
+                      style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF1A1A1A))),
+                  Text(
+                    'RS ${cartViewModel.totalPrice.toStringAsFixed(2)}',
+                    style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF2E7D32)),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
-                child: ElevatedButton(
+                child: ElevatedButton.icon(
                   onPressed: () async {
                     final userViewModel =
                         Provider.of<UserViewModel>(context, listen: false);
-
                     final int userId = userViewModel.currentUser?.id ?? 0;
                     final String createdBy =
                         userViewModel.currentUser?.createdBy.toString() ?? "";
-
                     final bool isJalSelected =
                         _paymentMethod == PaymentMethod.jalCard;
                     final jalCode = _jalCardController.text.trim();
@@ -572,8 +976,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                       ScaffoldMessenger.of(context).showSnackBar(
                         const SnackBar(
                           content: Text(
-                            'Please enter JAL-Card code or select Cash on Delivery.',
-                          ),
+                              'Please enter JAL-Card code or select Cash on Delivery.'),
                         ),
                       );
                       return;
@@ -589,22 +992,23 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
                     final success =
                         await cartViewModel.placeOrder(context, orderData);
-
                     if (success && context.mounted) {
                       Navigator.pushReplacementNamed(
                           context, AppRoutes.orderSuccessPage);
                     }
                   },
+                  icon: const Icon(Icons.check_circle_outline, size: 18),
+                  label: const Text('Place Order'),
                   style: ElevatedButton.styleFrom(
+                    backgroundColor: _navy,
                     foregroundColor: Colors.white,
-                    backgroundColor: style.appColor,
-                    textStyle:
-                        const TextStyle(fontFamily: 'medium', fontSize: 16),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    padding: const EdgeInsets.symmetric(vertical: 15),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(13)),
+                    textStyle: const TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w700),
+                    elevation: 0,
                   ),
-                  child: const Text('Place Order'),
                 ),
               ),
             ],

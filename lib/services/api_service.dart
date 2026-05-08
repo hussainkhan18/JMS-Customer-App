@@ -281,9 +281,19 @@ class ApiService {
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final data = json.decode(response.body);
         if (data['success'] == true && data['subscriptions'] != null) {
-          return (data['subscriptions'] as List)
-              .map((sub) => Subscription.fromJson(sub))
-              .toList();
+          try {
+            return (data['subscriptions'] as List)
+                .map((sub) => Subscription.fromJson(sub))
+                .toList();
+          } catch (e) {
+            debugPrint('Error parsing subscription data: $e');
+            debugPrint('Raw subscription data: ${data['subscriptions']}');
+            throw AppException(
+              message: 'Error processing subscription data: $e',
+              code: 'SUBSCRIPTION_PARSE_ERROR',
+              originalError: e,
+            );
+          }
         } else {
           throw AppException(
             message: data['message'] ?? 'Failed to fetch subscription details.',

@@ -49,14 +49,14 @@ class JalCard {
 
   factory JalCard.fromJson(Map<String, dynamic> json) {
     return JalCard(
-      id: json['id'] ?? 0,
+      id: int.tryParse(json['id'].toString()) ?? 0,
       cardNo: json['card_no']?.toString() ?? '',
-      amount: (json['amount'] ?? 0).toDouble(),
-      expense: (json['expense'] ?? 0).toDouble(),
-      customerId: json['customer_id'] ?? 0,
+      amount: double.tryParse(json['amount'].toString()) ?? 0.0,
+      expense: double.tryParse(json['expense'].toString()) ?? 0.0,
+      customerId: int.tryParse(json['customer_id'].toString()) ?? 0,
       expiredDate: json['expired_date'] ?? '',
-      createdBy: json['created_by'] ?? 0,
-      isActive: json['is_active'] ?? 0,
+      createdBy: int.tryParse(json['created_by'].toString()) ?? 0,
+      isActive: int.tryParse(json['is_active'].toString()) ?? 0,
       createdAt: json['created_at'] ?? '',
       updatedAt: json['updated_at'] ?? '',
       customer:
@@ -136,7 +136,7 @@ class Customer {
 
   factory Customer.fromJson(Map<String, dynamic> json) {
     return Customer(
-      id: json['id'] ?? 0,
+      id: int.tryParse(json['id'].toString()) ?? 0,
       name: json['name'] ?? '',
     );
   }

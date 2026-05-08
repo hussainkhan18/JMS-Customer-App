@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-// import 'package:jms/helper/style.dart';
 import 'package:jms/models/user_model.dart';
 import 'package:jms/routes/app_routes.dart';
 import 'package:jms/view_models/auth/user_view_model.dart';
@@ -15,13 +14,11 @@ class ProductDetailPage extends StatefulWidget {
 
   const ProductDetailPage({
     super.key,
-    Title? title,
     required this.itemImage,
     required this.itemName,
     required this.id,
     required this.itemPrice,
   });
-  final String title = '';
 
   @override
   State<ProductDetailPage> createState() => _ProductDetailPageState();
@@ -33,148 +30,130 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: Colors.grey[100],
       appBar: AppBar(
         elevation: 0,
         backgroundColor: Colors.white,
         iconTheme: const IconThemeData(color: style.appColor),
-        // actions: [
-        //   IconButton(
-        //       onPressed: () {}, icon: const Icon(Icons.favorite_outline)),
-        //   IconButton(onPressed: () {}, icon: const Icon(Icons.share_outlined))
-        // ],
       ),
       body: _buildBody(),
-      // bottomNavigationBar: _buildBottomContainer(),
     );
   }
 
   Widget _buildBody() {
     return SingleChildScrollView(
-      child: Container(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-                width: double.infinity,
-                height: 120,
-                decoration: BoxDecoration(
-                    image: DecorationImage(
-                  image: NetworkImage(widget.itemImage),
-                  onError: (error, stackTrace) {
-                    // Handle the error here
-                    print('Error loading image: $error');
-                  },
-                ))),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: style.bottomBorder(),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Row(
-                    children: [],
-                  ),
-                  Text(
-                    widget.itemName,
-                    style:
-                        const TextStyle(fontSize: 24, fontFamily: 'semi-bold'),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          'RS ${widget.itemPrice}',
-                          style: const TextStyle(
-                              fontSize: 24, fontFamily: 'semi-bold'),
-                        ),
-                      ),
-                      Row(
-                        children: [
-                          InkWell(
-                            onTap: () {
-                              setState(() {
-                                if (_quantity > 1) _quantity--;
-                              });
-                            },
-                            child: Container(
-                              height: 30,
-                              width: 30,
-                              decoration: btnBox(),
-                              child: const Icon(Icons.remove,
-                                  color: style.appColor),
-                            ),
-                          ),
-                          Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 20),
-                              child: Text(
-                                '$_quantity',
-                                style: const TextStyle(
-                                    fontSize: 16, fontFamily: 'semi-bold'),
-                              )),
-                          InkWell(
-                            onTap: () {
-                              setState(() {
-                                _quantity++;
-                              });
-                            },
-                            child: Container(
-                              height: 30,
-                              width: 30,
-                              decoration: btnBox(),
-                              child:
-                                  const Icon(Icons.add, color: style.appColor),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  SizedBox(
-                    height: MediaQuery.of(context).size.width * 0.2,
-                  ),
-                  _buildBottomContainer(),
-                ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 🔥 Product Image
+          Container(
+            width: double.infinity,
+            height: 260,
+            decoration: BoxDecoration(
+              borderRadius: const BorderRadius.only(
+                bottomLeft: Radius.circular(25),
+                bottomRight: Radius.circular(25),
+              ),
+              image: DecorationImage(
+                image: NetworkImage(widget.itemImage),
+                fit: BoxFit.contain,
+                onError: (error, stackTrace) {
+                  print('Error loading image: $error');
+                },
               ),
             ),
-            // Container(
-            //   padding: const EdgeInsets.all(16),
-            //   child: Column(
-            //     crossAxisAlignment: CrossAxisAlignment.start,
-            //     children: [
-            //       _buildTitleLabel('Product Details'),
-            //       const SizedBox(height: 16),
-            //       const Text(
-            //         'Lorem Ipsum is simply dummy text of the printing and typesetting '
-            //         'industry. Lorem Ipsum has been the industry\'s standard dummy text '
-            //         'ever since the 1500s, when an unknown printer took a galley of type '
-            //         'and scrambled it to make a type specimen book.',
-            //         style: TextStyle(fontSize: 13, color: Colors.grey),
-            //       ),
-            //       const SizedBox(height: 16),
-            //       _buildTitleLabel('Maybe You Likes'),
-            //       const SizedBox(height: 16),
-            //     ],
-            //   ),
-            // ),
-          ],
-        ),
+          ),
+
+          // 🔥 Content Card
+          Container(
+            margin: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.all(20),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.only(
+                topLeft: Radius.circular(25),
+                topRight: Radius.circular(25),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Product Name
+                Text(
+                  widget.itemName,
+                  style: const TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+
+                const SizedBox(height: 10),
+
+                // Price + Quantity
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'RS ${widget.itemPrice}',
+                      style: const TextStyle(
+                        fontSize: 24,
+                        fontWeight: FontWeight.bold,
+                        color: style.appColor,
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        _qtyButton(Icons.remove, () {
+                          setState(() {
+                            if (_quantity > 1) _quantity--;
+                          });
+                        }),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 15),
+                          child: Text(
+                            '$_quantity',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        _qtyButton(Icons.add, () {
+                          setState(() {
+                            _quantity++;
+                          });
+                        }),
+                      ],
+                    )
+                  ],
+                ),
+
+                const SizedBox(height: 30),
+
+                _buildBottomContainer(),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildTitleLabel(val) {
-    return Text(
-      '$val',
-      style: const TextStyle(fontSize: 17, fontFamily: 'medium'),
+  // 🔥 Quantity Button
+  Widget _qtyButton(IconData icon, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        height: 36,
+        width: 36,
+        decoration: BoxDecoration(
+          color: style.appColor.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Icon(icon, color: style.appColor),
+      ),
     );
-  }
-
-  btnBox() {
-    return BoxDecoration(
-        border: Border.all(width: 2, color: style.appColor),
-        borderRadius: const BorderRadius.all(Radius.circular(3)));
   }
 
   Widget _buildBottomContainer() {
@@ -185,8 +164,9 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     if (user == null) {
       return Container(
         padding: const EdgeInsets.all(16),
-        child:
-            const Center(child: Text('Please log in to add items to the cart')),
+        child: const Center(
+          child: Text('Please log in to add items to the cart'),
+        ),
       );
     }
 
@@ -199,68 +179,76 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
     }
 
     return Container(
-      padding: const EdgeInsets.all(16),
-      child: Center(
-        child: SizedBox(
-          width: MediaQuery.of(context).size.width * .45,
-          child: ElevatedButton(
-            onPressed: () {
-              cartViewModel.addItemWithQuantity(
-                Item(
-                  name: widget.itemName,
-                  itemImg: widget.itemImage,
-                  salePrice: widget.itemPrice,
-                  id: widget.id,
-                ),
-                _quantity,
-                userId,
-              );
+      padding: const EdgeInsets.only(top: 10),
+      child: SizedBox(
+        width: double.infinity,
+        child: ElevatedButton(
+          onPressed: () {
+            cartViewModel.addItemWithQuantity(
+              Item(
+                name: widget.itemName,
+                itemImg: widget.itemImage,
+                salePrice: widget.itemPrice,
+                id: widget.id,
+              ),
+              _quantity,
+              userId,
+            );
 
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  duration: const Duration(seconds: 1),
-                  backgroundColor: Colors.white,
-                  content: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        '${widget.itemName}\nAdded to cart',
-                        style: const TextStyle(
-                          fontFamily: 'medium',
-                          color: Colors.black,
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                duration: const Duration(seconds: 1),
+                backgroundColor: Colors.white,
+                content: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '${widget.itemName}\nAdded to cart',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w500,
+                        color: Colors.black,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        Navigator.pushNamed(
+                          context,
+                          AppRoutes.cartPage,
+                        );
+                      },
+                      child: const Text(
+                        "View cart",
+                        style: TextStyle(
+                          color: style.appColor,
+                          fontSize: 16,
                         ),
                       ),
-                      TextButton(
-                        onPressed: () {
-                          Navigator.pushNamed(
-                            context,
-                            AppRoutes.cartPage,
-                          );
-                        },
-                        child: const Text(
-                          "View cart",
-                          style: TextStyle(
-                            color: style.appColor,
-                            fontSize: 16,
-                            fontFamily: 'medium',
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              );
-            },
-            style: style.simpleButton(),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.start,
-              children: [
-                const Icon(Icons.shopping_bag_outlined),
-                SizedBox(width: MediaQuery.of(context).size.width * .038),
-                const Text('Add to cart'),
-              ],
+              ),
+            );
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: style.appColor,
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(30),
             ),
+          ),
+          child: const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.shopping_bag_outlined, color: Colors.white),
+              SizedBox(width: 10),
+              Text(
+                'Add to cart',
+                style: TextStyle(
+                    fontSize: 16,
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600),
+              ),
+            ],
           ),
         ),
       ),

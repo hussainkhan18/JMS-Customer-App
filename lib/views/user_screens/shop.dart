@@ -156,64 +156,69 @@ class _ShopPageState extends State<ShopPage> {
     if (user == null) {
       return const Center(child: Text('No user data available'));
     }
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildSlider(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 28, 16, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AnimatedTextKit(
-                  animatedTexts: [
-                    TyperAnimatedText(
-                      "Products",
-                      textStyle: const TextStyle(
-                        fontSize: 26,
-                        fontFamily: 'semi-bold',
-                        color: Colors.black,
-                        letterSpacing: 0.3,
+    return SafeArea(
+      top: false,
+      bottom: true,
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildSlider(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 28, 16, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AnimatedTextKit(
+                    animatedTexts: [
+                      TyperAnimatedText(
+                        "Products",
+                        textStyle: const TextStyle(
+                          fontSize: 26,
+                          fontFamily: 'semi-bold',
+                          color: Colors.black,
+                          letterSpacing: 0.3,
+                        ),
+                        speed: const Duration(milliseconds: 150),
                       ),
-                      speed: const Duration(milliseconds: 150),
-                    ),
-                  ],
-                  pause: const Duration(milliseconds: 500),
-                ),
-                const SizedBox(height: 20),
-                FutureBuilder<List<Item>>(
-                  future: futureProducts,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(child: CircularProgressIndicator());
-                    } else if (snapshot.hasError) {
-                      if (kDebugMode) {
-                        print('Error: ${snapshot.error}');
+                    ],
+                    pause: const Duration(milliseconds: 500),
+                  ),
+                  const SizedBox(height: 20),
+                  FutureBuilder<List<Item>>(
+                    future: futureProducts,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
+                      } else if (snapshot.hasError) {
+                        if (kDebugMode) {
+                          print('Error: ${snapshot.error}');
+                        }
+                        return Center(child: Text('Error: ${snapshot.error}'));
+                      } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                        return const Center(
+                            child: Text('No products available'));
+                      } else {
+                        final products = snapshot.data!;
+                        return GridView.count(
+                          crossAxisCount: 2,
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          mainAxisSpacing: 14,
+                          crossAxisSpacing: 10,
+                          childAspectRatio: 0.88,
+                          children: List.generate(products.length, (index) {
+                            return _buildSingleProduct(products[index]);
+                          }),
+                        );
                       }
-                      return Center(child: Text('Error: ${snapshot.error}'));
-                    } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                      return const Center(child: Text('No products available'));
-                    } else {
-                      final products = snapshot.data!;
-                      return GridView.count(
-                        crossAxisCount: 2,
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        mainAxisSpacing: 14,
-                        crossAxisSpacing: 10,
-                        childAspectRatio: 0.88,
-                        children: List.generate(products.length, (index) {
-                          return _buildSingleProduct(products[index]);
-                        }),
-                      );
-                    }
-                  },
-                ),
-              ],
+                    },
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -44,9 +44,7 @@ class _CartPageState extends State<CartPage> {
 
     if (user == null) {
       return Scaffold(
-        appBar: AppBar(
-          title: const Text('Cart'),
-        ),
+        appBar: AppBar(title: const Text('Cart')),
         body: const Center(child: Text('Please log in to view your cart')),
       );
     }
@@ -54,36 +52,28 @@ class _CartPageState extends State<CartPage> {
     final userId = user.id;
     if (userId == null) {
       return Scaffold(
-        backgroundColor: Colors.white,
-        appBar: AppBar(
-          elevation: 0,
-          backgroundColor: Colors.white,
-          automaticallyImplyLeading: true,
-          iconTheme: const IconThemeData(color: style.appColor),
-          title: const Text('Cart'),
-          centerTitle: false,
-          titleTextStyle: style.pageTitle(),
-        ),
+        appBar: AppBar(title: const Text('Cart')),
         body: const Center(child: Text('Invalid user ID')),
       );
     }
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: Colors.grey[100],
       appBar: AppBar(
+        elevation: 0,
+        backgroundColor: Colors.white,
+        iconTheme: const IconThemeData(color: style.appColor),
         title: const Text('Cart'),
         titleTextStyle: style.pageTitle(),
       ),
       body: FutureBuilder(
         future: _cartFuture,
         builder: (context, snapshot) {
-          print('FutureBuilder state: ${snapshot.connectionState}');
           if (snapshot.connectionState == ConnectionState.waiting) {
             return const Center(child: CircularProgressIndicator());
           }
 
           if (snapshot.hasError) {
-            print('Error in FutureBuilder: ${snapshot.error}');
             return const Center(child: Text('Error loading cart items'));
           }
 
@@ -95,31 +85,84 @@ class _CartPageState extends State<CartPage> {
             children: [
               Expanded(
                 child: ListView.builder(
+                  padding: const EdgeInsets.all(12),
                   itemCount: cartViewModel.items.length,
                   itemBuilder: (context, index) {
                     final item = cartViewModel.items.keys.elementAt(index);
                     final quantity = cartViewModel.items[item]!;
-                    return ListTile(
-                      leading: Image.network(item.itemImg),
-                      title: Text(item.name),
-                      subtitle: Text(
-                          'Rs. ${(double.tryParse(item.salePrice) ?? 0.0).toStringAsFixed(2)} x $quantity'),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IconButton(
-                            icon: const Icon(Icons.remove_circle),
-                            onPressed: () {
-                              cartViewModel.removeItem(item, userId);
-                            },
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(15),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.05),
+                            blurRadius: 8,
                           ),
-                          Text('$quantity'),
-                          IconButton(
-                            icon: const Icon(Icons.add_circle),
-                            onPressed: () {
-                              cartViewModel.addItemWithQuantity(
-                                  item, 1, userId);
-                            },
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          // 🔥 Image
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.network(
+                              item.itemImg,
+                              height: 70,
+                              width: 70,
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+
+                          const SizedBox(width: 12),
+
+                          // 🔥 Details
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  item.name,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 5),
+                                Text(
+                                  'RS ${(double.tryParse(item.salePrice) ?? 0.0).toStringAsFixed(2)}',
+                                  style: const TextStyle(
+                                    color: style.appColor,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+
+                          // 🔥 Quantity Controls
+                          Row(
+                            children: [
+                              _qtyBtn(Icons.remove, () {
+                                cartViewModel.removeItem(item, userId);
+                              }),
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 8),
+                                child: Text(
+                                  '$quantity',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                              _qtyBtn(Icons.add, () {
+                                cartViewModel.addItemWithQuantity(
+                                    item, 1, userId);
+                              }),
+                            ],
                           ),
                         ],
                       ),
@@ -135,16 +178,37 @@ class _CartPageState extends State<CartPage> {
     );
   }
 
+  // 🔥 Quantity Button
+  Widget _qtyBtn(IconData icon, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        height: 30,
+        width: 30,
+        decoration: BoxDecoration(
+          color: style.appColor.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Icon(icon, size: 18, color: style.appColor),
+      ),
+    );
+  }
+
   Widget _buildCheckoutSection(
       BuildContext context, CartViewModel cartViewModel) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
+        borderRadius: const BorderRadius.only(
+          topLeft: Radius.circular(20),
+          topRight: Radius.circular(20),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withOpacity(0.1),
-            offset: const Offset(0, -1),
+            offset: const Offset(0, -2),
             blurRadius: 10,
           ),
         ],
@@ -152,34 +216,51 @@ class _CartPageState extends State<CartPage> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Divider(),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text(
                 'Total',
-                style: TextStyle(fontSize: 18, fontFamily: 'medium'),
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               Text(
                 'RS ${cartViewModel.totalPrice.toStringAsFixed(2)}',
-                style: const TextStyle(fontSize: 18, fontFamily: 'medium'),
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: style.appColor,
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pushNamed(
-                context,
-                AppRoutes.checkoutPage,
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              foregroundColor: Colors.white,
-              backgroundColor: style.appColor,
-              textStyle: const TextStyle(fontFamily: 'medium'),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton(
+              onPressed: () {
+                Navigator.pushNamed(
+                  context,
+                  AppRoutes.checkoutPage,
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: style.appColor,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(30),
+                ),
+              ),
+              child: const Text(
+                'Checkout',
+                style: TextStyle(
+                    fontSize: 16,
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600),
+              ),
             ),
-            child: const Text('Checkout'),
           ),
         ],
       ),
